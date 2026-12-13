@@ -1,0 +1,26 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>Agker frontend regression</title><link rel="stylesheet" href="../dist/style.css"><body><h1>消息渲染回归</h1><pre id="results">Running</pre><article class="msg" data-role="assistant"><div id="fixture" class="message-body"></div></article><script type="module">
+import {renderMessage, messageActions, conversationMarkdown} from '../dist/message-view.js'
+const body = document.getElementById('fixture'), results = []
+function check(name, condition) { results.push(`${condition ? 'PASS' : 'FAIL'} ${name}`); if (!condition) throw new Error(name) }
+try {
+  const markdown = '# 已完成\n\n这是 **粗体** 和 [链接](https://example.com)。\n\n| 文件 | 状态 |\n| --- | --- |\n| main.rs | 已检查 |\n\n```rust\nfn main() { println!("<ok>"); }\n```\n\n<script>window.injected=true<\/script><img src=x onerror="window.injected=true"><a href="javascript:alert(1)">危险链接</a><iframe src="https://example.com"></iframe>'
+  renderMessage(body, markdown)
+  body.parentElement.append(messageActions(body, markdown))
+  check('Markdown headings', body.querySelector('h1')?.textContent === '已完成')
+  check('Markdown emphasis', body.querySelector('strong')?.textContent === '粗体')
+  check('GFM table', body.querySelectorAll('table tbody tr').length === 1)
+  check('code stays literal', body.querySelector('code').textContent.includes('"<ok>"'))
+  check('code copy control', body.querySelector('.code-toolbar button')?.textContent === '复制代码')
+  check('safe external link', body.querySelector('a').rel === 'noopener noreferrer')
+  check('active HTML removed', !body.querySelector('script,img,iframe,[onerror]'))
+  check('javascript URL stripped', ![...body.querySelectorAll('a')].some(a => a.getAttribute('href')?.startsWith('javascript:')))
+  check('no XSS executed', !window.injected)
+  const plain = document.createElement('div'); renderMessage(plain, '<img onerror=alert(1)>', false)
+  check('user text literal', plain.childElementCount === 0 && plain.textContent.startsWith('<img'))
+  const out = conversationMarkdown({title:'测试\n标题',agent:'claude'}, [{role:'user',text:'hello',created_at:1},{role:'assistant',text:'world'}])
+  check('export preserves content', out.includes('# 测试 标题') && out.includes('hello') && out.includes('world'))
+  check('export timestamps', out.includes('1970-01-01T00:00:00.001Z'))
+  document.body.dataset.result = 'passed'
+} catch(error) { document.body.dataset.result = 'failed'; results.push(error.stack) }
+document.getElementById('results').textContent = results.join('\n')
+</script></body></html>

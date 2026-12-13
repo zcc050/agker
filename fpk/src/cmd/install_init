@@ -1,0 +1,4 @@
+#!/bin/bash
+# Runs before fnOS applies files and creates var/home: validate only, create nothing here.
+source "$(dirname "$0")/common"
+[ -n "$WEB_PORT" ] || exit 1

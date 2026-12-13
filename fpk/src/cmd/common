@@ -1,0 +1,126 @@
+#!/bin/bash
+set -eu
+umask 077
+APPNAME=agker
+CMD_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd || true)"
+APP_ROOT=""
+[ -n "$CMD_DIR" ] && APP_ROOT="$(cd "${CMD_DIR}/.." 2>/dev/null && pwd || true)"
+if [ -z "${TRIM_APPDEST:-}" ] && [ -n "$APP_ROOT" ] && [ -e "${APP_ROOT}/target" ]; then
+  TRIM_APPDEST="$(readlink -f "${APP_ROOT}/target" 2>/dev/null || true)"
+fi
+if [ -z "${TRIM_PKGVAR:-}" ] && [ -n "$APP_ROOT" ] && [ -L "${APP_ROOT}/var" ]; then
+  TRIM_PKGVAR="$(readlink -f "${APP_ROOT}/var" 2>/dev/null || true)"
+fi
+if [ -z "${TRIM_PKGVAR:-}" ]; then
+  for _d in /vol*/@appdata/"${APPNAME}"; do [ -d "$_d" ] && TRIM_PKGVAR="$_d" && break; done
+fi
+if [ -z "${TRIM_PKGHOME:-}" ] && [ -n "$APP_ROOT" ] && [ -L "${APP_ROOT}/home" ]; then
+  TRIM_PKGHOME="$(readlink -f "${APP_ROOT}/home" 2>/dev/null || true)"
+fi
+if [ -z "${TRIM_PKGHOME:-}" ]; then
+  for _d in /vol*/@apphome/"${APPNAME}"; do [ -d "$_d" ] && TRIM_PKGHOME="$_d" && break; done
+fi
+unset _d
+: "${TRIM_APPDEST:?}" "${TRIM_PKGVAR:?}" "${TRIM_PKGHOME:?}"
+SERVER_DIR="${TRIM_APPDEST}/server"
+DATA_DIR="${TRIM_PKGVAR}/data"
+# Older manual deployments used a flat var directory. Keep using the existing
+# location in place: never move/delete a live DB or silently create a second one.
+if [ -f "${TRIM_PKGVAR}/agker.db" ]; then
+  [ ! -f "${DATA_DIR}/agker.db" ] || { printf 'Conflicting flat and nested databases; refusing implicit migration\n' >&2; exit 1; }
+  DATA_DIR="$TRIM_PKGVAR"
+fi
+LOG_DIR="${TRIM_PKGVAR}/logs"
+LOG_FILE="${LOG_DIR}/agker.log"
+PORT_FILE="${TRIM_PKGVAR}/port"
+PID_FILE="${TRIM_PKGVAR}/agker.pid"
+WEB_PORT="${launcher_port:-}"
+[ -z "$WEB_PORT" ] && [ -f "$PORT_FILE" ] && read -r WEB_PORT < "$PORT_FILE"
+WEB_PORT="${WEB_PORT:-4790}"
+[[ "$WEB_PORT" =~ ^[0-9]{1,5}$ ]] && (( 10#$WEB_PORT >= 1 && 10#$WEB_PORT <= 65535 )) || { printf 'Web 端口必须为 1–65535\n' >&2; exit 1; }
+WEB_PORT="$((10#$WEB_PORT))"
+export HOME="$TRIM_PKGHOME"
+export AGKER_HOME="$DATA_DIR"
+export AGKER_PORT="$WEB_PORT"
+export AGKER_HOST="${AGKER_HOST:-0.0.0.0}"
+export AGKER_PUBLIC="${SERVER_DIR}/dist"
+export AGKER_NPM_GLOBAL="${DATA_DIR}/npm-global"
+export PATH="${AGKER_NPM_GLOBAL}/bin:${DATA_DIR}/node/bin:${SERVER_DIR}/node/bin:${SERVER_DIR}/bin:/usr/local/bin:/usr/bin:/bin:${PATH}"
+# npm invoked outside the installer must also survive application replacement.
+export npm_config_prefix="$AGKER_NPM_GLOBAL"
+export NPM_CONFIG_PREFIX="$AGKER_NPM_GLOBAL"
+export AGKER_NODE="${SERVER_DIR}/node/bin/node"
+export AGKER_NPM="${SERVER_DIR}/node/bin/npm"
+export AGKER_LIBATOMIC="${SERVER_DIR}/lib/libatomic.so.1"
+export LD_LIBRARY_PATH="${SERVER_DIR}/node/lib:${SERVER_DIR}/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
+export LANG="${LANG:-C.UTF-8}" LC_ALL="${LC_ALL:-C.UTF-8}"
+
+prepare_runtime_dirs() {
+  # fnOS creates var/home around the callbacks and may hand them over as root first: create what
+  # is missing and let mkdir decide, instead of refusing a directory we are about to be given.
+  mkdir -p "$TRIM_PKGVAR" "$HOME" "$DATA_DIR" "$LOG_DIR" || return 1
+}
+owned_pid() {
+  local pid exe expected
+  [ -s "$PID_FILE" ] || return 1
+  read -r pid < "$PID_FILE" || return 1
+  [[ "$pid" =~ ^[1-9][0-9]*$ ]] || return 1
+  kill -0 "$pid" 2>/dev/null || return 1
+  exe="$(readlink "/proc/$pid/exe" 2>/dev/null)" || return 1
+  expected="$(readlink -f "$SERVER_DIR/bin/agker")" || return 1
+  [[ "$exe" = "$expected" || "$exe" = "$expected (deleted)" ]] || return 1
+  # PID/exe alone is not sufficient: another instance may use a different home.
+  grep -zFxq "AGKER_HOME=$DATA_DIR" "/proc/$pid/environ" 2>/dev/null || return 1
+  printf '%s\n' "$pid"
+}
+is_running() {
+  owned_pid >/dev/null && curl -fsS --max-time 1 "http://127.0.0.1:${WEB_PORT}/health" >/dev/null 2>&1
+}
+set_entry() {
+  local version entry temporary
+  entry="${TRIM_APPDEST}/ui/config"
+  read -r version < "$SERVER_DIR/ASSET_STAMP"
+  [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+)?-[0-9a-f]{16}$ ]] || return 1
+  temporary="$(mktemp "${entry}.XXXXXXXX")" || return 1
+  # Keep the iframe document URL versioned as well as its JS/CSS imports.
+  # This staged config has one app entry, with quoted numeric port and URL.
+  if sed -E -e "s#\"port\": \"[0-9]+\"#\"port\": \"$WEB_PORT\"#" \
+      -e "s#\"url\": \"/[^\"]*\"#\"url\": \"/?v=$version\"#" "$entry" > "$temporary"; then
+    chmod 644 "$temporary"
+    mv -f -- "$temporary" "$entry"
+  else
+    rm -f -- "$temporary"
+    return 1
+  fi
+}
+stop_app() {
+  local pid
+  if ! pid="$(owned_pid)"; then
+    # A stale PID must never authorize killing an unrelated service.
+    rm -f "$PID_FILE"
+    return 0
+  fi
+  kill -TERM "$pid" 2>/dev/null || true
+  for _i in 1 2 3 4 5 6 7 8 9 10; do owned_pid >/dev/null || break; sleep 1; done
+  owned_pid >/dev/null && kill -KILL "$pid" 2>/dev/null || true
+  for _i in 1 2 3 4 5; do owned_pid >/dev/null || break; sleep 1; done
+  if owned_pid >/dev/null; then printf 'Owned gateway did not stop\n' >&2; return 1; fi
+  rm -f "$PID_FILE"
+}
+backup_upgrade_db() (
+  # Stop first so copying SQLite plus rollback/WAL sidecars is a consistent set.
+  # Never roll a schema back automatically: retain this copy for explicit recovery.
+  [ -f "$DATA_DIR/agker.db" ] || return 0
+  # Use the same advisory lock as the gateway: a missing/stale PID file must
+  # not turn an active database into an unsafe filesystem copy.
+  exec 9>"$DATA_DIR/.gateway.lock"
+  flock -n 9 || { printf 'Database still owned by a gateway; upgrade aborted\n' >&2; return 1; }
+  local backup source
+  mkdir -p "$TRIM_PKGVAR/upgrade-backups"
+  backup="$(mktemp -d "$TRIM_PKGVAR/upgrade-backups/pre-upgrade-XXXXXXXX")"
+  for source in "$DATA_DIR/agker.db" "$DATA_DIR/agker.db-wal" "$DATA_DIR/agker.db-shm" "$DATA_DIR/agker.db-journal" "$PORT_FILE"; do
+    [ ! -f "$source" ] || cp -p -- "$source" "$backup/"
+  done
+  printf '%s\n' "$DATA_DIR" > "$backup/source-directory"
+  printf 'Pre-upgrade database copy retained at %s\n' "$backup"
+)

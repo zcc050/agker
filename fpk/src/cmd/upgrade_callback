@@ -1,0 +1,13 @@
+#!/bin/bash
+source "$(dirname "$0")/common"
+# common already validated the port read from PORT_FILE. Prefer that persisted
+# port to a wizard/template default, and keep the child's exported port in sync.
+if [ -f "$PORT_FILE" ]; then
+  read -r saved < "$PORT_FILE"
+  [[ "$saved" =~ ^[0-9]{1,5}$ ]] && (( 10#$saved >= 1 && 10#$saved <= 65535 )) || exit 1
+  WEB_PORT="$((10#$saved))"
+  export AGKER_PORT="$WEB_PORT"
+fi
+prepare_runtime_dirs
+printf '%s\n' "$WEB_PORT" > "$PORT_FILE"
+set_entry

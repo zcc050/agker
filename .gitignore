@@ -1,0 +1,41 @@
+# Rust build output
+/target/
+# Dependencies and browser reports
+/node_modules/
+/playwright-report/
+/test-results/
+# Private runtime state and investigation clones
+/.local/
+/.tmp/
+/.claude/
+/data/
+/workspaces/
+/npm-global/
+/agent-configs/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.log
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+id_rsa*
+credentials*.json
+settings.local.json
+# Local/generated packaging contents; keep fpk/src/app/ui and source assets
+/deliver/
+/fpk/devcert/
+/fpk/src/app/server/
+/fpk/src/agker.fpk
+/scripts/.runs/
+*.fpk
+# Editor and Python caches
+.DS_Store
+__pycache__/
+*.pyc
+.vscode/
+.idea/

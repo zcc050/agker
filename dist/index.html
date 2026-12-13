@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+  <meta name="theme-color" content="#f8f8f8" />
+  <title>Agker 工作台</title>
+  <link rel="stylesheet" href="/style.css?v=20261213r2" />
+  <link rel="stylesheet" href="/collaboration.css?v=20261213collab1" />
+  <link rel="stylesheet" href="/mobile.css?v=20261213mobile1" />
+</head>
+<body>
+  <a class="skip-link" href="#main-content">跳到主要内容</a>
+  <div class="app-shell">
+    <h1 id="workbench-heading" class="sr-only">Agker 工作台</h1>
+    <nav class="work-rail" aria-label="工作区导航">
+      <a class="brand" href="/" aria-label="Agker 工作台"><span class="brand-glyph">A</span><strong>Agker</strong></a>
+      <div class="rail-nav" role="group" aria-label="工作区">
+        <button id="tab-chats" class="rail-item is-active" type="button" aria-current="page" aria-controls="view-chats" title="会话">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.75h14a1.25 1.25 0 0 1 1.25 1.25v8A1.25 1.25 0 0 1 19 16.25h-7.2L7 19v-2.75H5A1.25 1.25 0 0 1 3.75 15V7A1.25 1.25 0 0 1 5 5.75Z"/><path d="M7.5 9.5h9M7.5 12.5h6"/></svg><span>会话</span>
+        </button>
+        <button id="tab-tasks" class="rail-item" type="button" aria-controls="view-tasks" title="任务">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6.25h11M8.5 12h11M8.5 17.75h11"/><path d="m3.5 6.2 1.2 1.2 2-2.2M3.5 12l1.2 1.2 2-2.2M3.5 17.7l1.2 1.2 2-2.2"/></svg><span>任务</span>
+        </button>
+        <button id="tab-team" class="rail-item" type="button" aria-controls="view-team" title="团队">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3.75 19v-1.5A4.25 4.25 0 0 1 8 13.25h2A4.25 4.25 0 0 1 14.25 17.5V19M15 5.4a3 3 0 0 1 0 5.8m2 2.25a4 4 0 0 1 3.25 3.93V19"/></svg><span>团队</span>
+        </button>
+        <button id="tab-agents" class="rail-item" type="button" aria-controls="view-agents" title="智能体">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="6" width="15" height="13" rx="2"/><path d="M9 10.5h.01M15 10.5h.01M9 14.5h6M12 3v3"/></svg><span>智能体</span>
+        </button>
+        <button id="tab-models" class="rail-item" type="button" aria-controls="view-models" title="模型">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 20 8v8l-8 4.5L4 16V8l8-4.5Z"/><path d="m4.5 8.25 7.5 4.5 7.5-4.5M12 12.75v7.5M8 5.75l8 4.5"/></svg><span>模型</span>
+        </button>
+        <button id="tab-workspace" class="rail-item" type="button" aria-controls="view-workspace" title="工作区"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h7l2 2h9v11H3Z M3 7V4h7l2 3"/></svg><span>工作区</span></button>
+      </div>
+      <div class="rail-foot">
+        <button id="tab-settings" class="rail-item" type="button" aria-controls="view-settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m9 3-1 3-3 1-2 3 2 2-1 3 3 2 2-1 3 2 3-2v-3l3-2-1-3-3-1-1-3Z"/></svg><span>设置</span></button>
+        <span id="health" class="connection-state" role="status" data-state="connecting"><i></i><span>连接中</span></span>
+      </div>
+    </nav>
+
+    <aside id="context-pane" class="context-pane" aria-label="当前工作区">
+      <div class="context-top">
+        <div class="workspace-mark"><span class="workspace-dot" aria-hidden="true"></span>本机工作区</div>
+      </div>
+      <div id="chat-context" class="context-view" role="region" aria-labelledby="conversation-list-heading">
+        <div class="context-heading"><div><span class="eyebrow">对话记录</span><h2 id="conversation-list-heading">会话</h2></div><button id="new" class="icon-button" type="button" aria-label="新建会话" title="新建会话"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+        <label class="agent-picker">新会话智能体<select id="conversation-agent"><option value="claude">Claude Code</option></select></label>
+        <label class="conversation-search"><span class="sr-only">搜索会话标题与消息</span><input id="conversation-search" type="search" placeholder="搜索会话…" autocomplete="off" /></label>
+        <div id="conversation-filter" class="segmented" role="group" aria-label="会话归档筛选"><button type="button" data-archive="false" aria-pressed="true">使用中</button><button type="button" data-archive="true" aria-pressed="false">已归档</button></div>
+        <label class="group-picker">分组<select id="conversation-grouping"><option value="task">按任务</option><option value="project">按项目</option><option value="time">按时间</option></select></label>
+        <ul id="conversations" class="conversation-list" aria-label="会话列表"></ul>
+      </div>
+      <div id="section-context" class="context-view section-context" hidden>
+        <span class="eyebrow">工作区</span><h2 id="section-title">任务</h2><p id="section-description">把工作拆开，持续跟踪进度。</p><nav id="section-links" aria-label="当前页面内容"></nav>
+      </div>
+      <div class="context-bottom"><span class="system-led"></span><span>数据保存在此设备</span></div>
+    </aside>
+
+    <main id="main-content" class="main-pane" tabindex="-1" aria-labelledby="workbench-heading">
+      <header class="topbar">
+        <button id="toggle-context" class="ghost context-toggle" type="button" aria-controls="context-pane" aria-expanded="false">会话列表</button><div class="breadcrumb"><span>工作台</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg><strong id="topbar-title">会话</strong></div>
+        <div class="topbar-right"><span id="npm-hint" hidden>Node 下载已关闭</span></div>
+      </header>
+      <div id="notice" class="notice" role="status" hidden></div>
+
+      <section id="view-chats" class="view chat-view" aria-labelledby="title">
+        <div class="chat-heading"><div class="chat-title-wrap"><span class="eyebrow">对话工作区</span><h2 id="title">选择一段会话</h2></div><div class="chat-heading-actions"><label class="project-bind">项目<select id="conversation-project" disabled><option value="">本项目外</option></select></label><span class="agent-chip"><i></i><span id="active-agent">Claude Code</span></span><button id="export-conversation" class="ghost" type="button" disabled>导出 Markdown</button></div></div>
+        <div class="run-toolbar"><div id="conversation-run-state" class="conversation-run-state" role="status" aria-live="polite">选择会话查看运行记录</div><button id="retry-conversation" type="button" class="ghost" hidden>重新读取</button></div>
+        <div id="conversation-loading" class="message-skeleton" role="status" hidden><span></span><span></span><span></span><span class="sr-only">正在读取会话</span></div>
+        <div id="messages" class="message-feed" role="log" aria-label="会话消息" aria-live="polite" aria-relevant="additions text" tabindex="0">
+          <div id="welcome-state" class="welcome-state"><div class="welcome-glyph"><span></span><span></span><span></span></div><h3>从一个具体问题开始</h3><p>选择左侧会话，或新建一段对话。Agent 会在这里逐步返回结果。</p><button id="welcome-new" class="text-action" type="button">新建会话 <span aria-hidden="true">↗</span></button></div>
+        </div>
+        <form id="compose" class="composer" aria-label="发送会话消息">
+          <label class="sr-only" for="prompt">给 Agent 的消息</label>
+          <textarea id="prompt" rows="2" aria-describedby="compose-shortcuts" disabled placeholder="描述你要完成的工作…（Enter 发送，Shift + Enter 换行）"></textarea>
+          <div class="composer-foot"><span id="compose-shortcuts" class="composer-hint">Enter 发送 · Shift + Enter 换行</span><button id="send" type="submit" disabled><span>发送消息</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 10h12M10 4.5l5.5 5.5-5.5 5.5"/></svg></button></div>
+        </form>
+      </section>
+
+      <section id="view-tasks" class="view tasks-view" aria-labelledby="tasks-heading" hidden>
+        <div class="page-heading"><div><span class="eyebrow">执行与验收</span><h2 id="tasks-heading">任务板</h2><p>把工作推进到可检查的结果。</p></div><form id="new-task" class="inline-create" aria-label="创建任务"><label class="sr-only" for="task-title">任务标题</label><input id="task-title" placeholder="新增一个任务…" /><button type="submit"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>创建任务</button></form></div>
+        <div id="board" class="board" role="region" aria-label="任务状态"></div>
+      </section>
+
+      <section id="view-team" class="view team-view" aria-labelledby="team-heading" hidden>
+        <div class="page-heading"><div><h2 id="team-heading">团队协作</h2><p>先定义每一步由谁做什么，再按顺序把结果交给下一步。</p></div><button id="collab-refresh" type="button" class="ghost">刷新团队与运行</button></div>
+        <p id="collab-feedback" class="collab-feedback" role="status" aria-live="polite">选择或创建团队，配置顺序步骤。</p>
+        <div class="team-layout">
+          <section class="team-config" aria-labelledby="team-config-heading">
+            <h3 id="team-config-heading">团队配置</h3>
+            <form id="new-squad" aria-label="创建团队">
+              <label for="squad-name">团队名称</label><input id="squad-name" required maxlength="128" placeholder="例如：代码审查小组" />
+              <span id="agent-picks-description" class="field-caption">选择已安装且有对话适配的 Agent；不代表已登录。</span>
+              <div id="agent-picks" class="picks" role="group" aria-labelledby="agent-picks-description"></div>
+              <button id="squad-create" type="submit">创建团队</button>
+            </form>
+            <div id="squad-list" class="squads" role="group" aria-label="已创建的团队"></div>
+          </section>
+          <section class="team-session" aria-labelledby="squad-title">
+            <div class="team-session-head"><h3 id="squad-title">尚未选择团队</h3><span class="collab-sequential">顺序交接 · 失败即停止</span></div>
+            <p class="collab-boundary">使用网关默认工作目录，团队未绑定项目。角色指令不限制工具或文件权限；这里不提供并行执行、工作区隔离或工具审批。</p>
+            <form id="squad-compose" class="team-composer collab-compose" aria-label="发送团队任务">
+              <label for="squad-prompt">团队任务</label>
+              <textarea id="squad-prompt" rows="3" required placeholder="说明目标、范围以及最后如何判断完成。"></textarea>
+              <div class="collab-plan-head"><h4 id="collab-plan-heading">顺序步骤</h4><div class="collab-actions"><button id="collab-preset" class="ghost" type="button">填入规划 / 实施 / 复核</button><button id="collab-add-step" class="ghost" type="button">添加步骤</button></div></div>
+              <p class="field-caption">同一 Agent 可以承担多个角色。每步读取原始任务及有界的前序输出作为参考；角色与指令将在启动时冻结。</p>
+              <ol id="collab-steps" class="collab-steps" aria-labelledby="collab-plan-heading"></ol>
+              <div class="collab-launch"><span id="collab-launch-hint" class="field-caption">完成步骤后，最终结果仍需你验收。</span><button id="squad-send" type="submit" disabled>启动顺序任务</button></div>
+            </form>
+            <section class="collab-runs" aria-labelledby="collab-runs-heading">
+              <h4 id="collab-runs-heading">运行记录</h4><label for="collab-run-select">查看运行</label><select id="collab-run-select"><option value="">暂无运行</option></select>
+              <div class="collab-run-toolbar"><p id="collab-run-status" role="status" aria-live="polite">暂无运行。配置步骤后启动任务。</p><button id="collab-stop" type="button" class="ghost" hidden>当前步骤完成后停止</button></div>
+              <div id="squad-log" class="team-log collab-log" aria-label="协作步骤记录" tabindex="0"></div>
+              <form id="collab-review" class="collab-review" aria-label="验收最终结果" hidden>
+                <h4>人工验收最终结果</h4><p class="field-caption">Agent 复核不等于人工验收；这里只记录最终决议，不触发重新执行。</p>
+                <label for="collab-review-note">验收备注（拒绝时必填）</label><textarea id="collab-review-note" rows="2" placeholder="说明通过依据，或需要修正的问题。"></textarea>
+                <div class="collab-actions"><button id="collab-accept" type="submit">验收通过</button><button id="collab-reject" class="ghost" type="button">拒绝结果</button></div>
+              </form>
+              <details id="collab-events"><summary>运行审计</summary><ol id="collab-event-list"></ol></details>
+            </section>
+          </section>
+        </div>
+      </section>
+
+      <section id="view-agents" class="view agents-view" aria-labelledby="agents-heading" hidden>
+        <div class="page-heading"><div><span class="eyebrow">命令行工具</span><h2 id="agents-heading">智能体</h2><p>安装、对话驱动和模型连接是不同能力；已安装不代表已经登录或可以对话。</p></div></div>
+        <p id="agent-conversation-summary" class="field-caption" role="status" aria-live="polite">正在核对已安装的 Agent 与对话驱动…</p>
+        <div class="agent-table-wrap"><div class="agent-table-head"><span>名称</span><span>状态与版本</span><span>操作</span></div><div id="agent-manager" class="agents" role="group" aria-label="本机智能体安装与版本"></div></div>
+      </section>
+
+      <section id="view-settings" class="view settings-view" aria-label="设置" hidden></section>
+      <section id="view-workspace" class="view workspace-view" aria-label="工作区" hidden></section>
+      <section id="view-models" class="view models-view" aria-labelledby="models-heading" aria-describedby="models-description" hidden>
+        <div class="page-heading"><div><span class="eyebrow">模型路由</span><h2 id="models-heading">模型连接</h2><p id="models-description">管理服务商连接，并为支持第三方模型的 Agent 分别选择模型。可用操作以当前 Agent 的能力为准。</p></div></div>
+        <div id="model-manager"></div>
+      </section>
+    </main>
+  </div>
+  <script type="module" src="/app.js?v=20261213r2"></script>
+</body>
+</html>

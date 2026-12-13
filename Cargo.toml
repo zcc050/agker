@@ -1,0 +1,24 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/agker-protocol",
+    "crates/agker-store",
+    "crates/agker-agents",
+    "crates/agker-agentd",
+    "crates/agker-web",
+    "crates/agker-proxy",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+axum = { version = "0.8", features = ["ws"] }
+tower-http = { version = "0.6", features = ["fs", "compression-gzip"] }
+uuid = { version = "1", features = ["v4"] }
+rusqlite = { version = "0.32", features = ["bundled"] }

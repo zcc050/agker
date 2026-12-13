@@ -1,0 +1,30 @@
+[package]
+name = "agker-web"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "agker"
+path = "src/main.rs"
+
+[dependencies]
+agker-protocol = { path = "../agker-protocol" }
+agker-store = { path = "../agker-store" }
+agker-agents = { path = "../agker-agents" }
+agker-agentd = { path = "../agker-agentd" }
+agker-proxy = { path = "../agker-proxy" }
+axum.workspace = true
+tokio.workspace = true
+tower-http.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+sha2 = "0.10"
+
+[dev-dependencies]
+tokio-tungstenite = "0.29"
+futures-util = "0.3"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

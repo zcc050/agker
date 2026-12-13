@@ -1,0 +1,5 @@
+#!/bin/bash
+source "$(dirname "$0")/common"
+# fnOS replaces app files after this hook; persistent var/home remain untouched.
+stop_app
+backup_upgrade_db

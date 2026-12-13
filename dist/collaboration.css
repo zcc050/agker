@@ -1,0 +1,59 @@
+/* Collaboration-only layout: ordered handoff rail, using shared appearance tokens. */
+#view-team .collab-feedback { margin: 0 24px; min-height: 1.6em; color: var(--text-muted); overflow-wrap: anywhere; }
+#view-team .collab-feedback[data-error='true'],#view-team .collab-error { color: var(--text); border-inline-start: 3px solid var(--accent); padding-inline-start: 12px; }
+#view-team .team-layout,#view-team .team-config,#view-team .team-session,#view-team .collab-runs { min-width: 0; }
+#view-team .team-session-head { align-items: baseline; flex-wrap: wrap; }
+#view-team .collab-sequential { font-size: var(--small-size); color: var(--text-muted); }
+#view-team .collab-boundary { margin: 12px 0 20px; max-width: 76ch; color: var(--text-muted); font-size: var(--small-size); line-height: 1.65; }
+#view-team .collab-compose { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+#view-team .collab-compose label,#view-team .collab-review label { display: flex; flex-direction: column; gap: 6px; }
+#view-team .collab-compose textarea,#view-team .collab-review textarea { width: 100%; resize: vertical; }
+#view-team .collab-plan-head,#view-team .collab-step-heading,#view-team .collab-run-toolbar,#view-team .collab-launch { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+#view-team .collab-plan-head h4,#view-team .collab-runs h4,#view-team .collab-step-heading h5 { margin: 0; font-size: inherit; }
+#view-team .collab-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+#view-team .collab-actions button,#view-team .collab-launch button { white-space: normal; }
+#view-team .field-caption { color: var(--text-muted); font-size: var(--small-size); line-height: 1.6; overflow-wrap: anywhere; }
+#view-team .collab-steps { list-style: none; margin: 0; padding: 0 0 0 16px; border-inline-start: 2px solid var(--border-2); display: flex; flex-direction: column; gap: 20px; }
+#view-team .collab-step-editor { min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 0 0 16px; border-bottom: 1px solid var(--border); }
+#view-team .collab-step-editor p { margin: 0; }
+#view-team .collab-step-heading { min-width: 0; overflow-wrap: anywhere; }
+#view-team .collab-step-heading strong { color: var(--accent); }
+#view-team .collab-step-fields { display: grid; grid-template-columns: minmax(100px,1fr) minmax(0,2fr); gap: 12px; }
+#view-team .collab-step-fields input,#view-team .collab-step-fields select { width: 100%; }
+#view-team .collab-launch { padding-bottom: 20px; }
+#view-team #squad-send { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+#view-team .collab-runs { border-top: 1px solid var(--border-2); padding-top: 20px; display: flex; flex-direction: column; gap: 12px; }
+#view-team #collab-run-select { width: 100%; text-overflow: ellipsis; }
+#view-team .collab-run-toolbar p { margin: 0; line-height: 1.6; overflow-wrap: anywhere; }
+#view-team .collab-log { max-height: none; overflow: visible; padding: 0; }
+#view-team .collab-step-result { padding: 16px 0 16px 16px; border-inline-start: 2px solid var(--border-2); margin: 16px 0; min-width: 0; }
+#view-team .collab-step-result[data-status='running'] { border-inline-start-color: var(--accent); }
+#view-team .collab-step-result[data-status='skipped'] { border-inline-start-style: dashed; }
+#view-team .collab-step-status { font-size: var(--small-size); color: var(--text-muted); }
+#view-team .collab-plain { font: inherit; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; margin: 12px 0; max-width: 80ch; }
+#view-team .collab-output { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; }
+#view-team .collab-review { display: flex; flex-direction: column; gap: 12px; padding: 16px; background: var(--accent-bg); border: 1px solid var(--border-2); border-radius: var(--radius-sm); }
+#view-team .collab-review p,#view-team .collab-review h4 { margin: 0; }
+#view-team details { min-width: 0; }
+#view-team summary { cursor: pointer; line-height: 1.6; overflow-wrap: anywhere; }
+#view-team #collab-events { padding-top: 12px; border-top: 1px solid var(--border); }
+#view-team #collab-event-list { padding-inline-start: 22px; font-size: var(--small-size); color: var(--text-muted); }
+#view-team #collab-event-list li { padding: 6px 0; overflow-wrap: anywhere; }
+#view-team #new-squad { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+#view-team #squad-list { display: flex; flex-direction: column; gap: 8px; margin-top: 20px; }
+#view-team #squad-list button { text-align: start; overflow-wrap: anywhere; white-space: normal; }
+#view-team #squad-list button[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-bg); }
+#view-team #agent-picks label { display: inline-flex; align-items: center; min-height: 44px; gap: 8px; }
+#view-team button,#view-team select { min-height: 44px; }
+#view-team [hidden] { display: none !important; }
+#view-team :is(button,input,textarea,select,summary):focus-visible { outline: 2px solid var(--focus,var(--accent)); outline-offset: 3px; }
+@media (max-width: 700px) {
+  #view-team .team-layout { grid-template-columns: minmax(0,1fr); gap: 24px; padding: 16px; }
+  #view-team .team-config { border-right: 0; border-bottom: 1px solid var(--border); padding: 0 0 20px; }
+  #view-team .collab-feedback { margin-inline: 16px; }
+  #view-team .collab-step-fields { grid-template-columns: minmax(0,1fr); }
+  #view-team .collab-steps { padding-inline-start: 10px; }
+  #view-team .collab-review { padding: 12px; }
+  #view-team .page-heading { align-items: start; flex-wrap: wrap; }
+  #view-team .collab-step-heading { align-items: start; }
+}

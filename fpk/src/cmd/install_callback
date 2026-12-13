@@ -1,0 +1,5 @@
+#!/bin/bash
+source "$(dirname "$0")/common"
+prepare_runtime_dirs
+printf '%s\n' "$WEB_PORT" > "$PORT_FILE"
+set_entry

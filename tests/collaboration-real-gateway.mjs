@@ -1,0 +1,54 @@
+// Real Chromium -> Rust RPC -> SQLite -> isolated deterministic CLI; no provider/NAS.
+import assert from 'node:assert/strict'
+import {spawn} from 'node:child_process'
+import {mkdtemp,mkdir,symlink,rm,readFile} from 'node:fs/promises'
+import path from 'node:path'
+import {tmpdir} from 'node:os'
+import {fileURLToPath} from 'node:url'
+import {createRequire} from 'node:module'
+import net from 'node:net'
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),require=createRequire(import.meta.url)
+const {chromium}=require(process.env.AGKER_PLAYWRIGHT_MODULE||'playwright')
+const home=await mkdtemp(path.join(tmpdir(),'agker-collab-ui-')),bin=path.join(home,'fixture-bin')
+await mkdir(bin);await symlink(process.execPath,path.join(bin,'node'));await symlink(path.join(root,'tests/fixture-collaboration.mjs'),path.join(bin,'claude'))
+const listener=net.createServer();await new Promise(r=>listener.listen(0,'127.0.0.1',r));const port=listener.address().port;await new Promise(r=>listener.close(r));const base=`http://127.0.0.1:${port}`
+let child,browser,logs='',passed=0
+const ok=(v,label)=>{assert.ok(v,label);console.log(`PASS ${++passed} ${label}`)}
+const env={HOME:home,PATH:bin,AGKER_HOME:home,AGKER_HOST:'127.0.0.1',AGKER_PORT:String(port),AGKER_PUBLIC:process.env.AGKER_TEST_PUBLIC||path.join(root,'dist'),AGKER_NPM_GLOBAL:path.join(home,'empty-prefix'),AGKER_NODE_DOWNLOAD:'0',AGKER_NODE:process.execPath,AGKER_NPM:path.join(home,'no-npm'),LANG:'C.UTF-8'}
+async function start(){child=spawn(process.env.AGKER_BIN||path.join(root,'target/debug/agker'),[],{env,detached:true,stdio:['ignore','pipe','pipe']});child.on('error',e=>{logs+=e.message});child.stdout.on('data',b=>{logs+=b});child.stderr.on('data',b=>{logs+=b});for(let n=0;n<200;n++){try{if((await fetch(base+'/health')).ok)return}catch{}await new Promise(r=>setTimeout(r,50))}throw Error('isolated gateway startup failed '+logs)}
+async function stop(){if(!child)return;const p=child;child=null;await new Promise(resolve=>{if(p.exitCode!==null)return resolve();p.once('exit',resolve);try{process.kill(-p.pid,'SIGKILL')}catch{resolve()}})}
+async function turns(){try{return(await readFile(path.join(home,'fixture-turns.jsonl'),'utf8')).trim().split('\n').map(s=>JSON.parse(s))}catch(e){if(e.code==='ENOENT')return [];throw e}}
+try{
+ await start();browser=await chromium.launch({headless:true,executablePath:process.env.AGKER_TEST_BROWSER_EXECUTABLE || undefined})
+ const page=await browser.newPage({viewport:{width:1440,height:1000}});page.setDefaultTimeout(20000);const errors=[];page.on('pageerror',e=>errors.push(e.message))
+ await page.goto(base);await page.locator('#tab-team').click();await page.locator('#agent-picks input[value="claude"]').check();await page.locator('#squad-name').fill('隔离交接链');await page.locator('#squad-create').click();await page.waitForFunction(()=>document.querySelector('#squad-title').textContent==='隔离交接链')
+ for(const [i,role] of ['AUTHOR','REVIEWER','FINAL'].entries()){await page.locator(`#collab-step-role-${i}`).fill(role);await page.locator(`#collab-step-instruction-${i}`).fill(`Complete ${role} using original goal and provided outputs.`)}
+ await page.locator('#squad-prompt').fill('ISOLATED_GOAL_合成文本; no tools or real model')
+ await page.locator('#squad-send').click();await page.waitForFunction(()=>document.querySelector('#collab-run-status').textContent.includes('执行中'))
+ ok(!(await page.locator('#collab-review').isVisible()),'cannot accept running collaboration')
+ await page.reload();await page.locator('#tab-team').click();await page.waitForFunction(()=>document.querySelector('#collab-run-status').textContent.includes('等待人工验收'))
+ let actual=await turns();ok(actual.length===3,'exactly three fresh same-Agent fixture turns despite page reload')
+ ok(new Set(actual.map(t=>t.session)).size===3,'same Agent roles have independent native sessions')
+ ok(actual[1].prompt.includes('FIXTURE_OUTPUT_AUTHOR'),'second role receives first role result')
+ ok(actual[2].prompt.includes('FIXTURE_OUTPUT_AUTHOR')&&actual[2].prompt.includes('FIXTURE_OUTPUT_REVIEWER'),'third role receives both predecessor results')
+ ok(actual.every(t=>t.prompt.includes('ISOLATED_GOAL_合成文本')),'original goal preserved for all stages')
+ ok(await page.locator('[data-step-id][data-status="done"]').count()===3,'SQLite stage snapshots render three completed steps')
+ assert.deepEqual(await page.locator('[data-step-id][data-status="done"] .collab-step-status').allTextContents(),['已完成','已完成','已完成'],'completed steps must not claim human acceptance while run is awaiting review')
+ if(process.env.AGKER_TEST_ARTIFACT_DIR){await page.locator('#collab-run-status').scrollIntoViewIfNeeded();await page.screenshot({path:path.join(process.env.AGKER_TEST_ARTIFACT_DIR,'collaboration-review-1440.png')});await page.setViewportSize({width:390,height:844});await page.locator('#collab-run-status').scrollIntoViewIfNeeded();await page.screenshot({path:path.join(process.env.AGKER_TEST_ARTIFACT_DIR,'collaboration-review-390.png')});await page.setViewportSize({width:1440,height:1000})}
+ await page.locator('#collab-review-note').fill('Verified deterministic evidence');await page.locator('#collab-accept').click();await page.waitForFunction(()=>document.querySelector('#collab-run-status').textContent==='已验收')
+ const count=actual.length;await stop();await start();await page.reload();await page.locator('#tab-team').click();await page.waitForFunction(()=>document.querySelector('#collab-run-status').textContent==='已验收');ok((await turns()).length===count,'accepted run survives actual gateway restart without rerunning CLI')
+ // Actual persisted appearance fields, not just localStorage after reload.
+ await page.locator('#tab-settings').click();for(const [id,value] of [['palette','paper'],['contrast','high'],['motion','reduced'],['messageWidth','wide'],['rounding','rounded']]){await page.locator(`#setting-${id}`).selectOption(value);await page.waitForFunction(()=>document.querySelector('#settings-feedback').textContent==='已保存到此设备')}
+ await stop();await start();await page.reload();await page.evaluate(()=>{for(const key of Object.keys(localStorage))if(/appearance/.test(key))localStorage.removeItem(key)});await page.reload();await page.locator('#tab-settings').click();await page.waitForFunction(()=>document.querySelector('#settings-feedback').textContent==='外观设置已与服务同步')
+ ok(await page.locator('#setting-palette').inputValue()==='paper'&&await page.locator('#setting-contrast').inputValue()==='high'&&await page.locator('#setting-motion').inputValue()==='reduced'&&await page.locator('#setting-messageWidth').inputValue()==='wide'&&await page.locator('#setting-rounding').inputValue()==='rounded','new appearance fields reload from real SQLite after restart and local cache cleared')
+ await page.locator('#tab-team').click();await page.locator('#collab-step-instruction-0').fill('[FIXTURE_FAIL]');await page.locator('#squad-prompt').fill('FAILURE_GOAL');await page.locator('#squad-send').click();await page.waitForFunction(()=>document.querySelector('#collab-run-status').textContent==='失败');ok((await turns()).length===count+1,'failed first stage prevents all successors');ok(await page.locator('[data-step-id][data-status="skipped"]').count()===2,'failure shows skipped successor snapshots')
+ await page.locator('#collab-step-instruction-0').fill('[FIXTURE_SLOW] normal deterministic stage');await page.locator('#squad-prompt').fill('STOP_GOAL');await page.locator('#squad-send').click();await page.waitForFunction(()=>document.querySelector('[data-step-id][data-status="running"]'))
+ await page.locator('#collab-stop').click();await page.waitForFunction(()=>document.querySelector('#collab-run-status').textContent.includes('已停止'));ok((await turns()).length===count+2,`stop after current stage does not start next stages (observed ${(await turns()).length}, expected ${count+2})`)
+ // Cancellation must not hide a current-stage failure.
+ await page.locator('#collab-step-instruction-0').fill('[FIXTURE_SLOW] [FIXTURE_FAIL]');await page.locator('#squad-prompt').fill('CANCEL_FAILURE_GOAL');await page.locator('#squad-send').click();await page.waitForFunction(()=>document.querySelector('[data-step-id][data-status="running"]'));await page.locator('#collab-stop').click();await page.waitForFunction(()=>document.querySelector('#collab-run-status').textContent.startsWith('失败'));console.log('Cancel+failure terminal label:',await page.locator('#collab-run-status').textContent());ok((await turns()).length===count+3,'cancel request does not mask current-stage failure or start successors');ok(await page.locator('[data-step-id][data-status="failed"]').count()===1&&await page.locator('[data-step-id][data-status="skipped"]').count()===2,'cancelled failing step retains failed and skipped evidence')
+ // Uncertain running stage fails closed on actual gateway crash, never resumes itself.
+ await page.locator('#collab-step-instruction-0').fill('[FIXTURE_SLOW] normal deterministic stage');
+ await page.locator('#squad-prompt').fill('RESTART_GOAL');await page.locator('#squad-send').click();await page.waitForFunction(()=>document.querySelector('[data-step-id][data-status="running"]'));await stop();await start();await page.reload();await page.locator('#tab-team').click();await page.waitForFunction(()=>document.querySelector('#collab-run-status').textContent==='失败');ok(true,'restart interrupts active collaboration and reload recovers failed authority')
+ ok(errors.length===0,'no browser runtime errors during real integrated collaboration lifecycle')
+ console.log(`PASS ${passed} real collaboration groups; deterministic fixture, no real provider/device access`)
+}finally{await browser?.close();await stop();await rm(home,{recursive:true,force:true})}

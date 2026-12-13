@@ -1,0 +1,24 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>Agker conversation feed regression</title><body><h1>持续会话前端回归（模拟事件）</h1><pre id="results">Running</pre><p id="conversation-run-state"></p><div id="welcome-state"></div><div id="messages"></div><script type="module">
+import {createConversationFeed} from '../dist/conversation-feed.js';
+const results=[];let current='fixture-a',busy=false,handler,feed;
+const check=(name,ok)=>{results.push(`${ok?'PASS':'FAIL'} ${name}`);if(!ok)throw new Error(name)};
+const note=(seq,type,extra={},cid=current,runId='fixture-run')=>({conversationId:cid,runId,seq,event:{type,...extra}});
+function addMessage(role,text){const wrap=document.createElement('article');wrap.className='msg';wrap.dataset.role=role;const body=document.createElement('div');body.textContent=text;wrap.append(body);document.getElementById('messages').append(wrap);return body}
+function renderMessage(body,text){body.textContent=text}
+feed=createConversationFeed({rpc:(method,params)=>handler(method,params),addMessage,renderMessage,currentId:()=>current,onBusy:value=>{busy=value},notify:()=>{}});
+try {
+ handler=async(method,p)=>({events:[note(1,'user',{text:'hello'}),note(2,'started'),note(3,'text',{delta:'first'})],next_seq:3,hasMore:false,run:{id:'fixture-run',status:'running'}});
+ await feed.load(current);check('running history restores busy state',busy&&document.querySelectorAll('.msg').length===2);
+ feed.event(note(3,'text',{delta:'duplicate'}));feed.event(note(1,'user',{text:'duplicate'}));check('duplicate event sequences ignored',!document.getElementById('messages').textContent.includes('duplicate'));
+ feed.event(note(4,'text',{delta:' second'},'different-conversation'));check('other conversation events ignored',!document.getElementById('messages').textContent.includes('second'));
+ feed.event(note(4,'tool',{name:'Read'}));feed.event(note(5,'text',{delta:' second'}));feed.event(note(6,'result',{isError:true}));feed.event(note(7,'completed',{text:'first second',status:'failed'}));check('logical errors remain failed after completion',!busy&&document.querySelector('[data-failed="true"]')&&document.querySelector('.tool-events li').textContent.includes('Read'));
+ feed.disconnected();check('disconnect is visible',document.getElementById('conversation-run-state').textContent.includes('连接中断'));
+ handler=async()=>({events:[],hasMore:false,run:{id:'fixture-run',status:'failed'}});await feed.load(current,{reconnect:true});check('reconnect does not duplicate messages',document.querySelectorAll('.msg').length===2&&!busy);
+ current='fixture-b';let calls=0;
+ handler=async(method,p)=>{calls++;if(method==='conversations.unwatch')return {};if(method==='conversations.watch'){feed.event(note(4,'completed',{text:'paged complete'},current,'paged-run'));return {events:[note(1,'user',{text:'paged'},current,'paged-run'),note(2,'started',{},current,'paged-run')],hasMore:true,run:{id:'paged-run',status:'running'}}}check('pagination uses history cursor',method==='conversations.history'&&p.afterSeq===2);return {events:[note(3,'text',{delta:'paged complete'},current,'paged-run')],hasMore:false,run:{id:'paged-run',status:'running'}}};
+ await feed.load(current);check('live completion during pagination is retained',!busy&&document.getElementById('messages').textContent.includes('paged complete')&&document.querySelectorAll('.msg').length===2);check('stale running snapshot cannot revive terminal run',document.getElementById('conversation-run-state').dataset.state==='done');
+ const draftId=`fixture-${Date.now()}`;feed.saveDraft(draftId,'unsent prompt');check('draft persists per conversation',feed.readDraft(draftId)==='unsent prompt');feed.saveDraft(draftId,'');check('draft can be cleared',feed.readDraft(draftId)==='');
+ document.body.dataset.result='passed';
+} catch(error) {document.body.dataset.result='failed';results.push(error.stack)}
+document.getElementById('results').textContent=results.join('\n');
+</script></body></html>

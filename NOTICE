@@ -1,0 +1,36 @@
+Agker source handover
+
+The project's existing Cargo manifests declare AGPL-3.0-or-later.
+The full license is in LICENSE. This repository is a development candidate,
+provided without warranty; see the license for terms.
+
+Vendored browser libraries (unmodified upstream distributions):
+- Marked: MIT, copyright and permission notices in dist/vendor/marked.LICENSE;
+  upstream identification is retained in dist/vendor/marked.js.
+- DOMPurify: Apache-2.0 OR MPL-2.0; copyright and license texts are retained
+  in dist/vendor/purify.js, dompurify.LICENSE and dompurify.LICENSE-MPL.
+These components retain their own licenses; this notice does not replace them.
+
+Research and packaging provenance:
+Antumi (https://github.com/flyhero/antumi) was used as a functionality/protocol
+reference during the Rust rewrite. Its upstream root license is Apache-2.0;
+a copy is retained in licenses/Antumi-Apache-2.0.txt. Orca and T3 Code research
+references and fixed revisions are documented in docs/25 through docs/27.
+No research repository, Antumi branding, or development-agent plugin bundle
+is included in this source handover. No upstream endorsement is implied.
+
+Earlier local fnOS lifecycle development shared generic application-root /
+TRIM environment discovery shell code with the related Antumi web packaging
+project. The published source keeps this lineage documented; it is not a
+claim that the entire lifecycle is an original upstream component or that
+all third-party assets share the project's license.
+
+The four exported fnOS icons were replaced for this source publication with
+new geometric node/workspace artwork; their editable generator is
+scripts/generate-icons.py. They contain no upstream logo/font or brand asset.
+Existing Release binary icons are not changed retroactively.
+
+Node/npm and libatomic binaries are not included in this repository. A person
+redistributing FPKs with external runtimes is responsible for preserving
+those runtimes' own license notices and source/redistribution requirements.
+Cargo dependencies are specified in Cargo.lock and retain their own licenses.
